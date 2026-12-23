@@ -605,6 +605,21 @@ test.describe("Hybi", function() { with(this) {
         driver().close()
         assertEqual( "closing", driver().getState() )
       }})
+
+      it("ignores valid messages received after closing", function() { with(this) {
+        driver().close()
+        driver().parse([0x81, 0x02, 0x48, 0x69])
+        assertEqual( "", message )
+        assertEqual( "closing", driver().getState() )
+      }})
+
+      it("rejects bad messages received after closing", function() { with(this) {
+        driver().close()
+        driver().parse([0x82, 0xff, 0x00, 0x1f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0])
+        assertEqual( "WebSocket frame length too large", error.message )
+        assertEqual( [1009, "WebSocket frame length too large"], close )
+        assertEqual( "closed", driver().getState() )
+      }})
     }})
   }})
 
@@ -833,6 +848,23 @@ test.describe("Hybi", function() { with(this) {
       it("changes the state to closed", function() { with(this) {
         assertEqual( "closed", driver().getState() )
       }})
+    }})
+  }})
+
+  describe("in the closing state with a maxLength", function() { with(this) {
+    before(function() {
+      this.options().maxLength = 8
+      this.driver().start()
+      this.driver().close()
+    })
+
+    it("rejects fragmented messages exceeding maxLength received after closing", function() { with(this) {
+      driver().parse([0x01, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f])
+      driver().parse([0x00, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f])
+      assertEqual( "", message )
+      assertEqual( "WebSocket frame length too large", error.message )
+      assertEqual( [1009, "WebSocket frame length too large"], close )
+      assertEqual( "closed", driver().getState() )
     }})
   }})
 
